@@ -74,6 +74,8 @@ A scheduled Watcher can miss a short incident if the evaluation window excludes 
 | P95 duration | Below 500 ms |
 | Payment timeouts | Zero |
 
+Every payment timeout in this demo is simulated. `checkout_payment_timeouts_total` carries `simulated="true"` and a `trigger` label (`test_timeout` or `fault`). To count only real timeouts, query `checkout_payment_timeouts_total{simulated!="true"}`.
+
 ## Troubleshooting
 
 - **Missing telemetry** — Check `.run/app.log` for exporter errors and `.run/load.log` for HTTP results. Verify the ingest credentials separately from the Grafana service account.

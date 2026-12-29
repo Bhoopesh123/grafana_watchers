@@ -28,12 +28,25 @@ class CheckoutTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result["status"], "confirmed")
                 tid = int(result["trace_id"], 16)
                 data = metrics.get_metrics_data()
-                instruments = {m.name:m.data.data_points[0] for m in
+                instruments = {m.name:m.data.data_points for m in
                                data.resource_metrics[0].scope_metrics[0].metrics}
-                self.assertEqual(instruments["checkout_requests"].value, 1)
-                self.assertEqual(instruments["checkout_duration"].count, 1)
-                self.assertEqual(instruments["checkout_payment_timeouts"].value, 0)
-        finished = spans.get_finished_spans()
+                self.assertEqual(instruments["checkout_requests"][0].value, 1)
+                self.assertEqual(instruments["checkout_duration"][0].count, 1)
+                points = instruments["checkout_payment_timeouts"]
+                self.assertEqual({p.attributes["trigger"] for p in points}, {"test_timeout", "fault"})
+                for point in points:
+                    self.assertEqual(point.value, 0)
+                    self.assertEqual(point.attributes["simulated"], "true")
+                with self.assertRaises(app.HTTPException) as caught:
+                    await app.checkout(app.Purchase(items={"mug": 1}, payment="test_timeout"))
+                self.assertEqual(caught.exception.status_code, 504)
+                data = metrics.get_metrics_data()
+                points = {m.name:m.data.data_points for m in
+                          data.resource_metrics[0].scope_metrics[0].metrics}["checkout_payment_timeouts"]
+                timed_out = [p for p in points if p.value == 1]
+                self.assertEqual(len(timed_out), 1)
+                self.assertEqual(dict(timed_out[0].attributes), {"simulated": "true", "trigger": "test_timeout"})
+        finished = spans.get_finished_spans()[:4]
         self.assertEqual([s.name for s in finished], [
             "inventory.reserve", "payment.authorize", "order.create", "POST /checkout"])
         for child in finished[:-1]:
