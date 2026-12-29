@@ -50,3 +50,14 @@ test:
 .PHONY: incident
 incident:
 	$(PY) incident.py
+
+.PHONY: fault recover burst
+fault:
+	mkdir -p .run
+	touch .run/payment_fault
+
+recover:
+	rm -f .run/payment_fault
+
+burst:
+	$(PY) burst.py

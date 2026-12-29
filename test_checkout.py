@@ -46,3 +46,16 @@ class CheckoutTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(app.HTTPException) as caught:
                 await app.checkout(app.Purchase(items=items, payment="card"))
             self.assertEqual(caught.exception.status_code, 422)
+
+    async def test_persistent_fault_switch(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+
+        with TemporaryDirectory() as directory:
+            flag = Path(directory) / "payment_fault"
+            with patch.object(app, "FAULT", flag):
+                self.assertFalse((await app.fault_status())["payment_fault"])
+                flag.touch()
+                self.assertTrue((await app.fault_status())["payment_fault"])
+                flag.unlink()
+                self.assertFalse((await app.fault_status())["payment_fault"])

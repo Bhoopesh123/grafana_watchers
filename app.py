@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from dotenv import dotenv_values
 from pathlib import Path
+from itertools import count
 from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -46,6 +47,7 @@ async def lifespan(app):
     for outcome in ("success", "error"):
         app.state.count.add(0, {"outcome": outcome})
     app.state.metrics = metrics
+    app.state.attempts = count(1)
     app.state.duration = meter.create_histogram("checkout_duration", unit="s",
         explicit_bucket_boundaries_advisory=[.05,.1,.15,.2,.25,.3,.4,.5,1,2,3,5])
     try:
@@ -55,6 +57,14 @@ async def lifespan(app):
             provider.shutdown()
 
 app = FastAPI(lifespan=lifespan)
+
+FAULT = Path(__file__).resolve().parent / ".run" / "payment_fault"
+
+
+@app.get("/fault-status")
+async def fault_status():
+    return {"payment_fault": FAULT.exists()}
+
 
 @app.get("/health")
 async def health():
@@ -92,6 +102,9 @@ async def checkout(purchase: Purchase | None = None):
         raise HTTPException(422, "Invalid cart")
     total = sum(CATALOG[k][1] * n for k, n in items.items())
     state = app.state
+    timeout = (purchase is not None and purchase.payment == "test_timeout") or (
+        FAULT.exists() and next(state.attempts) % 5 == 0
+    )
     start = time.monotonic()
     with state.tracer.start_as_current_span("POST /checkout", kind=trace.SpanKind.SERVER,
             attributes={"http.request.method":"POST","http.route":"/checkout"}) as span:
@@ -104,7 +117,7 @@ async def checkout(purchase: Purchase | None = None):
                         step.set_attribute("payment.method", purchase.payment if purchase else "synthetic")
                         step.set_attribute("payment.simulated", True)
                         step.set_attribute("payment.amount_usd", total)
-                        if purchase and purchase.payment == "test_timeout":
+                        if timeout:
                             await asyncio.sleep(2)
                             raise TimeoutError("Simulated payment gateway timeout")
                     await asyncio.sleep(random.uniform(delay/2, delay*1.5))
@@ -118,7 +131,7 @@ async def checkout(purchase: Purchase | None = None):
             raise HTTPException(504, "Payment gateway timeout", headers={"X-Trace-ID":tid})
         finally:
             elapsed = time.monotonic() - start
-            span.set_attribute("http.response.status_code", 200 if outcome=="success" else (504 if purchase and purchase.payment == "test_timeout" else 500))
+            span.set_attribute("http.response.status_code", 200 if outcome=="success" else (504 if timeout else 500))
             state.count.add(1, {"outcome":outcome})
             state.duration.record(elapsed)
             state.logger.emit(body="checkout_completed", attributes={

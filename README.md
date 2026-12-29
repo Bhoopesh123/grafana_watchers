@@ -81,3 +81,7 @@ A scheduled Watcher can miss a short incident if the evaluation window excludes 
 - **One-command baseline** — From a stopped state, `make demo` runs the server and generator together for one minute, then stops both. Use `make start` for interactive shopping.
 
 See the [exercise plan](PLAN.md) and [Grafana Watchers guide](https://grafana.com/docs/grafana-cloud/platform/grafana-assistant/platform/watchers/).
+
+## Persistent payment fault
+
+Run `make fault` to make every fifth checkout on the main storefront time out with HTTP 504, including manual purchases. Run `make burst` for 30 seconds of traffic at five requests per second. In-flight requests can finish after the burst. The fault survives traffic ending and server restarts. Check [fault status](http://127.0.0.1:8765/fault-status) and run `make recover` to disable it without restarting. Use recovery before baseline checks or the separate isolated incident exercise.
