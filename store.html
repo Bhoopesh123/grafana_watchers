@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Still Supply — Desk collection</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1350px;padding:0 5%;background:#faf9f6;color:#202c25;font:16px Arial,sans-serif}
+header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:84px;border-bottom:1px solid #dddcd4;font-weight:bold;font-size:24px;letter-spacing:-1px}
+.logo{color:#ed5730;font-size:33px;vertical-align:middle}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #dddcd4;border-radius:10px;padding:10px;cursor:pointer}
+button:hover{background:#eeeae2}button:disabled{opacity:.45;cursor:default}
+header button{font-size:14px;border-radius:30px;padding:10px 18px}
+main{display:grid;grid-template-columns:1fr 330px;gap:4%;align-items:start;margin:42px 0}
+h1{font:normal clamp(38px,4.3vw,68px)/1 Georgia;letter-spacing:-2px;margin:12px 0 30px}
+small{font:bold 11px Arial;letter-spacing:2px;color:#b73d1d}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 18px}
+svg{width:100%;display:block;border-radius:16px;margin-bottom:13px}
+article b{font-size:15px}article span{display:block;color:#60665f;margin-top:6px}
+article button{font-size:22px;border-radius:50%;padding:0;flex:none;width:37px;height:37px}
+aside{position:sticky;top:20px;background:white;border:1px solid #e6e4dd;padding:25px;border-radius:20px}
+h2{margin:0;font:30px Georgia}p{font-size:14px;line-height:1.6;color:#626960}
+.line{padding:17px 0;border-bottom:1px solid #eee;font-size:14px}
+.line button{padding:4px 9px;margin:8px 5px 0 0}
+.primary{display:block;background:#203e30;color:white;width:100%;padding:15px;margin-top:19px;font-weight:bold}
+.primary:hover{background:#335840}select{width:100%;margin:10px 0}
+code{display:block;overflow-wrap:anywhere;margin:10px 0;padding:10px;background:#f4f4ef}
+#notice{color:#ab371a}#empty{text-align:center;padding:24px 0}
+@media(max-width:1050px){#grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:780px){main{display:block;margin-top:28px}aside{margin-top:32px}header{height:68px}article b{font-size:14px}#grid{gap:22px 12px}}
+</style>
+<header><div><span class="logo">✳</span> Still Supply</div><button id="bag">Cart (0)</button></header>
+<main>
+<section><small>01 / WORKSPACE</small><h1>Desk essentials</h1><div id="grid">Loading collection…</div></section>
+<aside id="cart"><div id="content"></div><p id="notice" role="alert"></p></aside>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const art={
+lamp:['#f6dfca','#ec5426','<rect x="96" y="84" width="8" height="70"/><path d="M60 157Q60 143 100 143T140 157Z"/><circle cx="100" cy="91" r="19" fill="#ffe9a0"/><path d="M37 94a63 59 0 0 1 126 0Z"/><path d="M133 94v31" stroke="#80311e" stroke-width="2"/><circle cx="133" cy="126" r="4"/>'],
+radio:['#dee6d7','#557966','<rect x="34" y="56" width="132" height="99" rx="14"/><rect x="44" y="65" width="112" height="17" rx="4" fill="#f7efd9"/><path stroke="#353e31" stroke-dasharray="2 5" stroke-width="7" d="M48 74h103"/><circle cx="80" cy="118" r="30" fill="url(#dots)"/><circle cx="135" cy="109" r="15" fill="#ffdda4"/><circle cx="135" cy="138" r="8" fill="#f97543"/>'],
+mug:['#e1e6f5','#3858bc','<circle cx="140" cy="106" r="27" stroke="#294aab" stroke-width="14" fill="none"/><path d="M41 62H143V128Q143 156 116 156H68Q41 156 41 128Z"/><ellipse cx="92" cy="62" rx="51" ry="12"/><ellipse cx="92" cy="62" rx="44" ry="8" fill="#172e70"/>'],
+clock:['#f7e9bc','#f1ac29','<circle cx="100" cy="97" r="61"/><circle cx="100" cy="97" r="50" fill="#fff8e9"/><circle cx="100" cy="97" r="41" stroke="#343021" stroke-width="5" stroke-dasharray="2 19.47" fill="none"/><path d="M80 81L100 97L126 74" fill="none" stroke="#343021" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="97" r="5" fill="#ec5426"/>'],
+pad:['#eedbd5','#a33932','<g transform="rotate(14 100 100)"><rect x="53" y="34" width="96" height="124" rx="6"/><rect x="56" y="145" width="92" height="10" rx="4" fill="#fff6df"/><rect x="53" y="30" width="96" height="119" rx="6"/><path stroke="#742723" stroke-width="3" d="M64 31v117"/><path stroke="#f3cb93" stroke-width="3" d="M133 30v119"/><text x="76" y="64" fill="#ffe7ba" font-size="11">NOTES</text></g>'],
+vase:['#e7e1d7','#c59261','<path d="M76 34H124V70C177 94 153 157 126 157H74C47 157 23 94 76 70Z"/><ellipse cx="100" cy="34" rx="24" ry="5" fill="#855335"/><circle cx="100" cy="112" r="22" fill="#e7e1d7"/>']
+}
+let catalog={},items={},busy=false
+const count=()=>Object.values(items).reduce((a,b)=>a+b,0)
+const total=()=>Object.entries(items).reduce((a,[k,n])=>a+catalog[k][1]*n,0)
+$('bag').onclick=()=>$('cart').scrollIntoView({behavior:'smooth'})
+function draw(){
+ $('bag').textContent='Cart ('+count()+')'
+ $('notice').textContent=''
+ $('content').innerHTML='<h2>Your cart</h2>'+(count()?Object.entries(items).map(([k,n])=>
+ '<div class="line"><div>'+catalog[k][0]+'<br><button aria-label="Decrease '+catalog[k][0]+'" data-key="'+k+'" data-step="-1">−</button> '+n+' <button aria-label="Increase '+catalog[k][0]+'" data-key="'+k+'" '+(n===99?'disabled':'')+'>+</button></div><b>$'+n*catalog[k][1]+'</b></div>').join(''):
+ '<p id="empty">Your cart is empty.<br>Use + to add a desk essential.</p>')+
+ '<div class="line"><b>Total</b><b>$'+total()+'.00</b></div><button class="primary" id="checkout" '+(!count()?'disabled':'')+'>Checkout →</button><p>Demo store · No real charges</p>'
+ $('checkout').onclick=review
+}
+document.addEventListener('click',e=>{
+ const k=e.target.dataset.key
+ if(!k||busy)return
+ items[k]=Math.min(99,(items[k]||0)+Number(e.target.dataset.step||1))
+ if(!items[k])delete items[k]
+ draw()
+})
+function review(){
+ $('content').innerHTML='<h2>Checkout</h2><p>'+count()+' item(s) · Free delivery</p><label>Simulated payment<select id="method"><option value="card">Test card •••• 4242</option><option value="wallet">Demo wallet</option></select></label><p>No money will be transferred.</p><button id="back">Edit cart</button><button id="pay" class="primary">Pay $'+total()+'.00</button>'
+ $('back').onclick=draw
+ $('pay').onclick=pay
+}
+async function pay(){
+ busy=true
+ const payment=$('method').value
+ document.querySelectorAll('button,select').forEach(el=>el.disabled=true)
+ $('pay').textContent='Authorizing…'
+ $('notice').textContent=''
+ try{
+  const response=await fetch('/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,payment}),signal:AbortSignal.timeout(10000)})
+  if(!response.ok)throw Error()
+  const result=await response.json()
+  items={}
+  draw()
+  $('content').innerHTML='<h2>Order confirmed</h2><p>Simulated payment of $'+result.total_usd+'.00 approved.</p><b>Grafana trace ID</b><code>'+result.trace_id+'</code><button id="copy">Copy trace ID</button><button class="primary" id="again">Continue shopping</button>'
+  $('again').onclick=draw
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(result.trace_id);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the ID above to copy'}}
+ }catch{
+  review()
+  $('notice').textContent='Payment could not be confirmed. Your cart is saved for this session. Try again.'
+ }finally{
+  busy=false
+  document.querySelectorAll('header button,article button').forEach(el=>el.disabled=false)
+ }
+}
+draw()
+fetch('/products').then(r=>r.json()).then(data=>{
+ catalog=data
+ $('grid').innerHTML=Object.entries(data).map(([k,[name,price]])=>{
+ const [bg,color,shape]=art[k]
+ return `<article><svg aria-hidden="true" viewBox="0 0 200 190" style="background:${bg}"><defs>
+ <linearGradient id="${k}"><stop stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".74"/></linearGradient>
+ ${k==='radio'?'<pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#23382e"/></pattern>':''}</defs>
+ <ellipse cx="105" cy="158" rx="58" ry="6" opacity=".09"/><g fill="url(#${k})">${shape}</g></svg>
+ <div class="row"><div><b>${name}</b><span>$${price}</span></div><button data-key="${k}" aria-label="Add ${name}">+</button></div></article>`
+ }).join('')
+}).catch(()=>{$('grid').textContent='Could not load products. Refresh to retry.'})
+</script></html>
