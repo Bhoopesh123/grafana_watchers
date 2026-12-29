@@ -43,7 +43,8 @@ async def lifespan(app):
     meter = metrics.get_meter("checkout")
     app.state.count = meter.create_counter("checkout_requests")
     app.state.timeouts = meter.create_counter("checkout_payment_timeouts")
-    app.state.timeouts.add(0)
+    for trigger in ("test_timeout", "fault"):
+        app.state.timeouts.add(0, {"simulated": "true", "trigger": trigger})
     for outcome in ("success", "error"):
         app.state.count.add(0, {"outcome": outcome})
     app.state.metrics = metrics
@@ -102,9 +103,8 @@ async def checkout(purchase: Purchase | None = None):
         raise HTTPException(422, "Invalid cart")
     total = sum(CATALOG[k][1] * n for k, n in items.items())
     state = app.state
-    timeout = (purchase is not None and purchase.payment == "test_timeout") or (
-        FAULT.exists() and next(state.attempts) % 5 == 0
-    )
+    test_timeout = purchase is not None and purchase.payment == "test_timeout"
+    timeout = test_timeout or (FAULT.exists() and next(state.attempts) % 5 == 0)
     start = time.monotonic()
     with state.tracer.start_as_current_span("POST /checkout", kind=trace.SpanKind.SERVER,
             attributes={"http.request.method":"POST","http.route":"/checkout"}) as span:
@@ -124,7 +124,7 @@ async def checkout(purchase: Purchase | None = None):
             outcome = "success"
             return {"status":"confirmed", "trace_id":tid, "total_usd":total}
         except TimeoutError:
-            state.timeouts.add(1)
+            state.timeouts.add(1, {"simulated": "true", "trigger": "test_timeout" if test_timeout else "fault"})
             span.set_status(trace.StatusCode.ERROR, "Payment gateway timeout")
             state.logger.emit(body="payment_timeout", severity_text="ERROR",
                               attributes={"checkout_trace_id":tid, "simulated":True})
